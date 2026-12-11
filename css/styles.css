@@ -229,3 +229,19 @@ legend small { font-weight: 400; color: var(--tinta-3); display: block; }
 .filtro { border: 1px solid var(--borde); background: var(--card); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; color: var(--tinta-2); white-space: nowrap; cursor: pointer; }
 .filtro.activo { background: var(--naranjo); border-color: var(--naranjo); color: #fff; }
 #vista > h2:first-child { margin-top: 40px; }
+
+/* ---------- Gráficos (etapa 3) ---------- */
+.grafico { width: 100%; height: auto; display: block; overflow: visible; }
+.g-tit { font-size: 13px; color: var(--tinta-2); margin-bottom: 6px; }
+.g-grid { stroke: var(--borde); stroke-width: 1; }
+.g-base { stroke: var(--tinta-3); stroke-width: 1; }
+.g-eje { fill: var(--tinta-3); font-size: 10px; font-variant-numeric: tabular-nums; }
+.g-linea { fill: none; stroke: var(--naranjo); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-punto { fill: var(--naranjo); stroke: #fff; stroke-width: 2; }
+.g-barra { fill: var(--naranjo); }
+.g-valor { fill: var(--tinta); font-size: 12px; font-weight: 700; }
+.g-meta { stroke: var(--tinta-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.g-meta-txt { fill: var(--tinta-2); font-size: 10px; font-weight: 600; }
+.g-hit { fill: transparent; cursor: pointer; }
+.g-hit.activo { fill: rgba(226, 86, 31, 0.08); }
+.gtip { position: absolute; z-index: 50; background: var(--tinta); color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; }

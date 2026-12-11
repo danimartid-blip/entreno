@@ -380,6 +380,81 @@ function vistaHistorial() {
     .join("")}`;
 }
 
+// ---------- Progreso ----------
+
+let ejGrafico = null;
+const etiquetaFecha = (k) => L.deYmd(k).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "");
+
+function vistaProgreso() {
+  const G = window.Graficos;
+  const meta = num(D.perfil.dias_semana) || 2;
+  const manilla = num(D.perfil.manilla_kg) || 0;
+  const modo = (ej) => D.plan.find((p) => norm(p.ejercicio) === norm(ej))?.mancuernas || "";
+
+  // Peso por ejercicio
+  const ordenPlan = [...new Set(D.plan.map((p) => p.ejercicio))];
+  const conDatos = [...new Set(D.series.map((s) => s.ejercicio))].sort((a, b) => (ordenPlan.indexOf(a) + 1 || 99) - (ordenPlan.indexOf(b) + 1 || 99));
+  if (!conDatos.includes(ejGrafico)) ejGrafico = conDatos[0] || null;
+  let graficoEj = `<p class="vacio">Cuando anotes tu primera rutina en el modo entrenar, acá vas a ver cómo sube el peso de cada ejercicio.</p>`;
+  if (ejGrafico) {
+    const filas = D.series.filter((s) => s.ejercicio === ejGrafico);
+    const fechas = [...new Set(filas.map((s) => s.fecha))].sort();
+    const conPeso = filas.some((s) => num(s.peso_kg) > 0);
+    const puntos = fechas.map((f) => {
+      const del = filas.filter((s) => s.fecha === f).sort((a, b) => num(a.serie) - num(b.serie));
+      const reps = del.map((s) => num(s.reps) || 0);
+      const kg = Math.max(...del.map((s) => num(s.peso_kg) || 0));
+      return conPeso
+        ? { x: etiquetaFecha(f), v: kg, tip: `${etiquetaFecha(f)}: ${fmtKg(kg)} × ${reps.join(", ")}` }
+        : { x: etiquetaFecha(f), v: reps.reduce((a, b) => a + b, 0), tip: `${etiquetaFecha(f)}: ${reps.join(", ")} reps` };
+    });
+    graficoEj = `<div class="filtros">${conDatos.map((e) => `<button class="filtro${e === ejGrafico ? " activo" : ""}" data-accion="ej-grafico" data-ej="${esc(e)}">${esc(e)}</button>`).join("")}</div>
+      <p class="g-tit">${conPeso ? "Peso por mancuerna (discos)" : "Repeticiones totales"} · ${esc(ejGrafico)}</p>
+      ${G.linea(puntos, { unidad: conPeso ? "kg" : "reps" })}`;
+  }
+
+  // Semanas: últimas 8
+  const lunesHoy = L.lunesDe(new Date());
+  const semanas = Array.from({ length: 8 }, (_, i) => L.sumarDias(lunesHoy, -7 * (7 - i)));
+  const enSemana = (fecha, lunes) => fecha >= ymd(lunes) && fecha < ymd(L.sumarDias(lunes, 7));
+  const etSem = (l) => l.toLocaleDateString("es-CL", { day: "numeric", month: "numeric" });
+  const volumen = semanas.map((l) => {
+    const v = D.series
+      .filter((s) => enSemana(s.fecha, l) && num(s.peso_kg) != null && num(s.reps))
+      .reduce((a, s) => a + (num(s.peso_kg) + manilla) * num(s.reps) * (modo(s.ejercicio) === "par" ? 2 : 1), 0);
+    return { x: etSem(l), v: Math.round(v), tip: `Semana del ${etSem(l)}: ${Math.round(v).toLocaleString("es-CL")} kg levantados` };
+  });
+  const sesionesSem = semanas.map((l) => {
+    const n = new Set(D.sesiones.filter((s) => enSemana(s.fecha, l)).map((s) => s.fecha)).size;
+    return { x: etSem(l), v: n, tip: `Semana del ${etSem(l)}: ${n} ${n === 1 ? "día" : "días"} entrenados` };
+  });
+
+  // Peso corporal: últimos 60 días
+  const desde = ymd(L.sumarDias(new Date(), -60));
+  const medidas = D.salud.medidas.filter((m) => m.fecha >= desde);
+  const porDia = new Map(medidas.map((m) => [m.fecha, m]));
+  const pesoPts = [...porDia.values()].map((m) => ({ x: etiquetaFecha(m.fecha), v: m.peso, tip: `${etiquetaFecha(m.fecha)}: ${String(m.peso).replace(".", ",")} kg${m.musculo ? ` · músculo ${String(m.musculo).replace(".", ",")} %` : ""}` }));
+
+  const total = new Set(D.sesiones.map((s) => s.fecha)).size;
+  const racha = L.racha(D.sesiones, meta);
+  const hayVolumen = volumen.some((v) => v.v > 0);
+  return `
+    <div class="tiles">
+      <div class="tile"><span class="tile-num">${total}</span><span class="tile-txt">días entrenados</span></div>
+      <div class="tile ${racha ? "tile-ok" : ""}"><span class="tile-num">${racha}</span><span class="tile-txt">${racha === 1 ? "semana seguida" : "semanas seguidas"} cumpliendo ${meta}</span></div>
+      <div class="tile"><span class="tile-num">${D.salud.peso ? String(D.salud.peso).replace(".", ",") : "–"}</span><span class="tile-txt">kg de peso</span></div>
+    </div>
+    <h2>Peso levantado por ejercicio</h2>
+    <div class="card">${graficoEj}</div>
+    <h2>Días entrenados por semana</h2>
+    <div class="card">${window.Graficos.barras(sesionesSem, { meta, metaTxt: "meta" })}</div>
+    <h2>Volumen semanal</h2>
+    <div class="card">${hayVolumen ? `<p class="g-tit">Kilos levantados (peso con manilla × repeticiones), solo rutinas anotadas</p>${window.Graficos.barras(volumen, { unidad: "kg" })}` : `<p class="vacio">Aparece cuando anotes series con peso en el modo entrenar. Las clases en video no suman acá porque no tienen series.</p>`}</div>
+    <h2>Peso corporal</h2>
+    <div class="card">${pesoPts.length ? `<p class="g-tit">Últimos 60 días, desde Mi Salud</p>${window.Graficos.linea(pesoPts, { meta: D.salud.metaPeso, unidad: "kg" })}` : `<p class="vacio">No encontré pesajes recientes en Mi Salud.</p>`}</div>
+    <a class="btn-sec btn-ancho" href="#historial">Ver todas las sesiones</a>`;
+}
+
 // ---------- Cuestionario ----------
 
 const OPCIONES = {
@@ -528,6 +603,7 @@ const VISTAS = {
   plan: ["Tu plan", vistaPlan],
   videos: ["Camila", vistaVideos],
   ejercicios: ["Ejercicios", vistaBiblioteca],
+  progreso: ["Progreso", vistaProgreso],
   historial: ["Historial", vistaHistorial],
   perfil: ["Cuestionario", vistaPerfil],
 };
@@ -537,7 +613,8 @@ function render() {
   const [titulo, fn] = VISTAS[tab] || VISTAS.inicio;
   $("titulo").textContent = titulo;
   $("vista").innerHTML = fn();
-  document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("activo", a.dataset.tab === (VISTAS[tab] ? tab : "inicio")));
+  const activa = tab === "historial" ? "progreso" : VISTAS[tab] ? tab : "inicio";
+  document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("activo", a.dataset.tab === activa));
   window.scrollTo(0, 0);
 }
 
@@ -560,7 +637,10 @@ document.addEventListener("click", (ev) => {
   if (a === "entrenar") window.Entrenar.empezar(b.dataset.letra);
   else if (a === "continuar") window.Entrenar.continuar();
   else if (a === "video") abrirVideo(b.dataset.vid);
-  else if (a === "filtro-video") {
+  else if (a === "ej-grafico") {
+    ejGrafico = b.dataset.ej;
+    render();
+  } else if (a === "filtro-video") {
     filtroVideo = b.dataset.t;
     render();
   }
