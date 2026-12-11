@@ -135,7 +135,7 @@ async function guardarSesion(fila, filasSeries = []) {
   await window.SheetsApi.appendRows("Sesiones!A1", [fila]);
   if (filasSeries.length) await window.SheetsApi.appendRows("Series!A1", filasSeries);
   localStorage.removeItem("entreno_pendiente");
-  await marcarFuerza(fila[1]);
+  if (fila[2] !== "deporte") await marcarFuerza(fila[1]);
   const cab = ["id", "fecha", "tipo", "nombre", "ejercicios", "series", "pesos", "reps", "duracion_min", "sensacion", "video_url", "nota"];
   D.sesiones.push(Object.fromEntries(cab.map((c, i) => [c, fila[i]])));
   const cabS = ["id_sesion", "fecha", "ejercicio", "serie", "peso_kg", "reps", "reps_meta", "esfuerzo", "nota"];
@@ -305,8 +305,8 @@ function vistaHistorial() {
       const series = String(s.series || "").split(";");
       return `<details class="card ses"><summary><div class="ej-tit"><strong>${esc(s.nombre)}</strong>
         <small>${esc(fechaCorta(s.fecha))}${s.duracion_min ? ` · ${esc(s.duracion_min)} min` : ""}${s.sensacion ? ` · te sentiste ${esc(s.sensacion)}/10` : ""}</small></div>
-        <span class="pill ${norm(s.tipo) === "video" ? "pill-info" : "pill-ok"}">${norm(s.tipo) === "video" ? "Video" : "Plan"}</span></summary>
-        <ul class="ses-lista">${ejs
+        <span class="pill ${norm(s.tipo) === "video" ? "pill-info" : norm(s.tipo) === "deporte" ? "pill-atencion" : "pill-ok"}">${norm(s.tipo) === "video" ? "Video" : norm(s.tipo) === "deporte" ? "Deporte" : "Plan"}</span></summary>
+        <ul class="ses-lista">${(norm(s.tipo) === "deporte" ? [] : ejs)
           .map((e, i) => {
             const r = (reps[i] || "").trim();
             const p = (pesos[i] || "").trim();
@@ -468,7 +468,8 @@ function tarjetaHoy(semana, proxima) {
   return `<div class="hoy2 hoy2-descanso"><div class="hoy2-kicker">Hoy</div><h3>Día de descanso</h3>
     <p>${proxima ? `Lo próximo: <strong>${esc(proxima.nombreDia.toLowerCase())}</strong>, ${proxima.tipo === "rutina" ? `rutina ${esc(proxima.letra)}` : "clase de Camila"}.` : "Ya no te queda nada programado esta semana."}</p>
     <div class="hoy2-btns"><button class="btn-hoy-sec" data-accion="entrenar" data-letra="${esc(L.rutinaQueSigue(D.plan, D.sesiones) || "A")}">Entrenar igual</button>
-    <button class="btn-hoy-sec" data-accion="video">Anotar un video</button></div></div>`;
+    <button class="btn-hoy-sec" data-accion="video">Anotar un video</button></div>
+    <button class="btn-hoy-sec btn-hoy-deporte" data-accion="deporte">🎾 Anotar pádel u otro deporte</button></div>`;
 }
 
 function vistaHome() {
@@ -542,6 +543,8 @@ function vistaHome() {
       </div>
       <div class="franja">${franja}</div>
     </div>
+
+    <div class="extra"><span>¿Jugaste pádel o hiciste otro deporte?</span><button class="btn-sec" data-accion="deporte">Anotar deporte</button></div>
 
     <div class="kpis">
       <div class="kpi">
@@ -715,6 +718,53 @@ async function guardarVideo(form) {
   render();
 }
 
+// ---------- Anotar un deporte ----------
+
+const DEPORTES = ["Pádel", "Caminata", "Trote", "Bicicleta", "Natación", "Fútbol", "Tenis"];
+
+function abrirDeporte() {
+  const hoy = ymd(new Date());
+  const pref = String(D.perfil.otros_deportes || "Pádel").split(/[,;]/)[0].trim() || "Pádel";
+  const lista = [...new Set([pref, ...DEPORTES])];
+  const m = $("modal");
+  m.innerHTML = `<div class="hoja"><div class="hoja-top"><h3>Anotar un deporte</h3><button class="cerrar" data-accion="cerrar-modal" aria-label="Cerrar">✕</button></div>
+    <form id="formDeporte" class="form">
+      <label>Deporte <select name="deporte">${lista.map((d) => `<option>${esc(d)}</option>`).join("")}<option value="otro">Otro…</option></select></label>
+      <label class="otro-deporte" hidden>¿Cuál? <input name="otro" placeholder="Ej: Básquetbol"></label>
+      <label>Fecha <input name="fecha" type="date" value="${hoy}" max="${hoy}"></label>
+      <div class="dos"><label>Desde <input name="desde" type="time"></label><label>Hasta <input name="hasta" type="time"></label></div>
+      <label>O los minutos <input name="minutos" type="number" min="1" inputmode="numeric" placeholder="Se calculan con las horas"></label>
+      ${selectorSensacion()}
+      <label>Nota <textarea name="nota" rows="2"></textarea></label>
+      <button class="btn-primary btn-ancho" type="submit">Guardar</button>
+    </form></div>`;
+  m.querySelector("[name=deporte]").addEventListener("change", (e) => (m.querySelector(".otro-deporte").hidden = e.target.value !== "otro"));
+  m.hidden = false;
+  document.body.classList.add("sin-scroll");
+}
+
+async function guardarDeporte(form) {
+  const fd = new FormData(form);
+  const fecha = String(fd.get("fecha") || ymd(new Date()));
+  let nombre = String(fd.get("deporte"));
+  if (nombre === "otro") nombre = String(fd.get("otro") || "").trim() || "Deporte";
+  const desde = String(fd.get("desde") || "");
+  const hasta = String(fd.get("hasta") || "");
+  let min = num(fd.get("minutos"));
+  if (!min && desde && hasta) {
+    const a = desde.split(":").map(Number);
+    const b = hasta.split(":").map(Number);
+    min = (b[0] * 60 + b[1] - (a[0] * 60 + a[1]) + 1440) % 1440 || null;
+  }
+  if (!min) return toast("Pon la hora de inicio y término, o los minutos.");
+  const nota = [desde && hasta ? `De ${desde} a ${hasta}.` : "", String(fd.get("nota") || "").trim()].filter(Boolean).join(" ");
+  const fila = [nuevoId(fecha), fecha, "deporte", nombre, nombre, "", "", "", min, num(fd.get("sensacion")) ?? "", "", nota];
+  await guardarSesion(fila);
+  cerrarModal();
+  toast(`${nombre} anotado ✓`);
+  render();
+}
+
 function cerrarModal() {
   $("modal").hidden = true;
   $("modal").innerHTML = "";
@@ -765,6 +815,7 @@ document.addEventListener("click", (ev) => {
   if (a === "entrenar") window.Entrenar.empezar(b.dataset.letra);
   else if (a === "continuar") window.Entrenar.continuar();
   else if (a === "video") abrirVideo(b.dataset.vid);
+  else if (a === "deporte") abrirDeporte();
   else if (a === "ej-grafico") {
     ejGrafico = b.dataset.ej;
     render();
@@ -791,6 +842,7 @@ document.addEventListener("submit", (ev) => {
   const btn = f.querySelector("[type=submit]");
   if (f.id === "formPerfil") conCarga(btn, () => guardarPerfil(f));
   else if (f.id === "formVideo") conCarga(btn, () => guardarVideo(f));
+  else if (f.id === "formDeporte") conCarga(btn, () => guardarDeporte(f));
 });
 
 window.addEventListener("hashchange", render);
