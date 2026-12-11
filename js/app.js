@@ -222,10 +222,12 @@ function vistaInicio() {
       <p class="sub">Unos ${L.minutosEstimados(ejs, D.perfil.minutos_sesion)} minutos</p>
       <button class="btn-primary btn-grande" data-accion="entrenar" data-letra="${esc(hoy.letra)}">Empezar</button></div>`;
   } else if (hoy.tipo === "video") {
-    hoyHtml = `<div class="card hoy hoy-video"><div class="hoy-kicker">Hoy te toca</div><h3>Video de Camila Ramón</h3>
-      <p>Una clase de cuerpo completo de unos ${esc(D.perfil.minutos_sesion || 30)} minutos. El catálogo con su recomendación llega en la próxima etapa; por ahora elige una en su canal y anótala acá.</p>
-      <div class="fila-btn"><a class="btn-sec" href="https://www.youtube.com/channel/UCB5as1fn2J5yiDR7NEtpExg/videos" target="_blank" rel="noopener">Abrir su canal</a>
-      <button class="btn-primary" data-accion="video">Anotar video</button></div></div>`;
+    const rec = L.recomendarVideos(D.videos, D.sesiones, D.perfil.minutos_sesion);
+    hoyHtml = `<div class="card hoy hoy-video"><div class="hoy-kicker">Hoy te toca</div><h3>Clase de Camila Ramón</h3>
+      ${rec.length ? `<p>${rec.map((v) => `<strong>${esc(v.titulo)}</strong> (${esc(v.duracion_min)} min)`).join(" + ")}</p>
+      <div class="fila-btn"><a class="btn-sec" href="${esc(rec[0].url)}" target="_blank" rel="noopener">Abrir clase</a>
+      <button class="btn-primary" data-accion="video" data-vid="${esc(rec[0].id)}">Marcar hecha</button></div>
+      <a class="link-mas" href="#videos">Ver otras clases</a>` : `<p>Elige una clase y anótala.</p><button class="btn-primary" data-accion="video">Anotar video</button>`}</div>`;
   } else {
     hoyHtml = `<div class="card hoy hoy-descanso"><div class="hoy-kicker">Hoy</div><h3>Descanso</h3>
       <p>${proxima ? `Lo próximo: <strong>${esc(proxima.nombreDia)}</strong>, ${proxima.tipo === "rutina" ? `Rutina ${esc(proxima.letra)}` : "video de Camila"}.` : "Ya no te queda nada programado esta semana."}</p></div>`;
@@ -291,8 +293,65 @@ function vistaPlan() {
 
 function detalleEjercicio(nombre) {
   const info = window.EJERCICIOS[nombre];
-  return `${info ? `<ol class="como">${info.como.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>${info.cuidado ? `<p class="cuidado">${esc(info.cuidado)}</p>` : ""}` : ""}
-    ${norm(nombre) === "calentamiento" ? "" : `<a class="link-video" href="${esc(window.videoDe(nombre))}" target="_blank" rel="noopener">▶ Ver cómo se hace</a>`}`;
+  const cal = norm(nombre) === "calentamiento";
+  if (!info) return `<a class="link-video" href="${esc(window.videoDe(nombre))}" target="_blank" rel="noopener">▶ Ver cómo se hace</a>`;
+  return `${cal ? "" : `<a class="btn-video" href="${esc(window.videoDe(nombre))}" target="_blank" rel="noopener">▶ Ver demostración</a>`}
+    ${info.musculos?.length && !cal ? `<p class="musculos">${info.musculos.map((m) => `<span>${esc(m)}</span>`).join("")}</p>` : ""}
+    ${cal ? "" : `<h4>Técnica</h4>`}<ol class="como">${info.como.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>
+    ${info.errores?.length ? `<h4>Errores comunes</h4><ul class="errores">${info.errores.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+    ${info.alternativa ? `<h4>Alternativa</h4><p class="sub">${esc(info.alternativa)}</p>` : ""}
+    ${info.cuidado ? `<p class="cuidado">${esc(info.cuidado)}</p>` : ""}`;
+}
+
+function vistaBiblioteca() {
+  const enPlan = new Set(D.plan.filter((p) => norm(p.activo) !== "no").map((p) => p.ejercicio));
+  const nombres = Object.keys(window.EJERCICIOS).filter((n) => norm(n) !== "calentamiento");
+  return `<div class="card"><p class="sub">Toca un ejercicio para ver su demostración, los músculos que trabaja, la técnica, los errores comunes y qué hacer si no tienes el equipo.</p></div>
+    <div class="card lista">${nombres
+      .map((n) => {
+        const info = window.EJERCICIOS[n];
+        return `<details class="ej"><summary><div class="ej-tit"><strong>${esc(n)}</strong><small>${esc((info.musculos || []).join(" · "))}${enPlan.has(n) ? " · en tu plan" : ""}</small></div></summary>
+          <div class="ej-cuerpo">${detalleEjercicio(n)}</div></details>`;
+      })
+      .join("")}</div>`;
+}
+
+// ---------- Videos de Camila ----------
+
+let filtroVideo = "todos";
+const TIPOS_VIDEO = ["todos", "cuerpo completo", "tren superior", "core", "cardio"];
+
+function tarjetaVideo(v, opts = {}) {
+  const hecho = ultimaVezVideo(v);
+  return `<div class="card video">
+    <div class="video-top"><span class="video-min">${esc(v.duracion_min)}<small>min</small></span>
+      <div class="ej-tit"><strong>${esc(v.titulo)}</strong><small>${esc(v.tipo)} · ${esc(v.equipo || "equipo por confirmar")}</small>
+      ${hecho ? `<small class="ult">Hecha el ${esc(fechaCorta(hecho))}</small>` : ""}</div></div>
+    ${v.nota ? `<p class="sub">${esc(v.nota)}</p>` : ""}
+    ${String(v.verificado).toLowerCase().startsWith("si") ? "" : `<p class="sub">Datos por confirmar.</p>`}
+    <div class="fila-btn"><a class="btn-sec" href="${esc(v.url)}" target="_blank" rel="noopener">Abrir clase</a>
+    <button class="btn-primary" data-accion="video" data-vid="${esc(v.id)}">${opts.textoHecho || "Marcar hecha"}</button></div></div>`;
+}
+
+function ultimaVezVideo(v) {
+  return D.sesiones
+    .filter((s) => norm(s.tipo) === "video" && (s.video_url === v.url || norm(s.nombre) === norm(v.titulo)))
+    .map((s) => s.fecha)
+    .sort()
+    .pop();
+}
+
+function vistaVideos() {
+  const rec = L.recomendarVideos(D.videos, D.sesiones, D.perfil.minutos_sesion);
+  const lista = D.videos.filter((v) => filtroVideo === "todos" || norm(v.tipo) === filtroVideo).sort((a, b) => num(b.duracion_min) - num(a.duracion_min));
+  return `
+    <h2>Para tu próximo día de video</h2>
+    ${rec.length ? rec.map((v) => tarjetaVideo(v)).join("") : `<div class="card"><p class="vacio">No hay clases en el catálogo.</p></div>`}
+    <p class="sub nota-peloton">Las clases son de Camila Ramón en Peloton: se abren en su app y necesitan membresía. Solo las enlazo. Las de core no las recomiendo solas por la hernia: si las haces, salta los abdominales clásicos.</p>
+    <h2>Catálogo <span class="cuenta">${D.videos.length}</span></h2>
+    <div class="filtros">${TIPOS_VIDEO.map((t) => `<button class="filtro${filtroVideo === t ? " activo" : ""}" data-accion="filtro-video" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
+    ${lista.map((v) => tarjetaVideo(v)).join("") || `<div class="card"><p class="vacio">Nada con ese filtro.</p></div>`}
+    <button class="btn-sec btn-ancho" data-accion="video">Anotar otra clase</button>`;
 }
 
 function vistaHistorial() {
@@ -405,14 +464,16 @@ async function guardarPerfil(form) {
 
 // ---------- Anotar un video ----------
 
-function abrirVideo() {
+function abrirVideo(vid) {
+  const v = D.videos.find((x) => x.id === vid) || {};
   const hoy = ymd(new Date());
   const m = $("modal");
   m.innerHTML = `<div class="hoja"><div class="hoja-top"><h3>Anotar un video</h3><button class="cerrar" data-accion="cerrar-modal" aria-label="Cerrar">✕</button></div>
     <form id="formVideo" class="form">
-      <label>Nombre de la clase <input name="titulo" required placeholder="Ej: 30 min full body strength"></label>
-      <label>Enlace (opcional) <input name="url" type="url" inputmode="url" placeholder="https://www.youtube.com/…"></label>
-      <div class="dos"><label>Minutos <input name="duracion" type="number" min="1" inputmode="numeric" value="${esc(D.perfil.minutos_sesion || 30)}"></label>
+      <input type="hidden" name="vid" value="${esc(v.id || "")}">
+      <label>Nombre de la clase <input name="titulo" required value="${esc(v.titulo || "")}" placeholder="Ej: 30 min Full Body Strength"></label>
+      <label>Enlace (opcional) <input name="url" type="url" inputmode="url" value="${esc(v.url || "")}" placeholder="https://…"></label>
+      <div class="dos"><label>Minutos <input name="duracion" type="number" min="1" inputmode="numeric" value="${esc(v.duracion_min || D.perfil.minutos_sesion || 30)}"></label>
       <label>Fecha <input name="fecha" type="date" value="${hoy}" max="${hoy}"></label></div>
       <label>Peso que usaste (kg por mancuerna, discos) <input name="peso" type="number" step="0.5" min="0" inputmode="decimal"></label>
       ${selectorSensacion()}
@@ -435,8 +496,20 @@ async function guardarVideo(form) {
   const fecha = String(fd.get("fecha") || ymd(new Date()));
   const titulo = String(fd.get("titulo")).trim();
   const peso = String(fd.get("peso") || "").trim();
-  const fila = [nuevoId(fecha), fecha, "video", titulo, `Video: ${titulo}`, "", peso, "", num(fd.get("duracion")) ?? "", num(fd.get("sensacion")) ?? "", String(fd.get("url") || "").trim(), String(fd.get("nota") || "").trim()];
+  const fila = [nuevoId(fecha), fecha, "video", titulo, `Clase: ${titulo}`, "", peso, "", num(fd.get("duracion")) ?? "", num(fd.get("sensacion")) ?? "", String(fd.get("url") || "").trim(), String(fd.get("nota") || "").trim()];
   await guardarSesion(fila);
+  const vid = String(fd.get("vid") || "");
+  if (vid) {
+    try {
+      const col = await window.SheetsApi.readRange("Videos!A1:A");
+      const i = col.findIndex((f) => String(f[0]) === vid);
+      if (i >= 0) await window.SheetsApi.updateRange(`Videos!H${i + 1}`, [[fecha]]);
+      const v = D.videos.find((x) => x.id === vid);
+      if (v) v.hecho = fecha;
+    } catch (e) {
+      console.warn(e);
+    }
+  }
   cerrarModal();
   toast("Video anotado ✓");
   render();
@@ -450,7 +523,14 @@ function cerrarModal() {
 
 // ---------- Router ----------
 
-const VISTAS = { inicio: ["Hoy", vistaInicio], plan: ["Tu plan", vistaPlan], historial: ["Historial", vistaHistorial], perfil: ["Cuestionario", vistaPerfil] };
+const VISTAS = {
+  inicio: ["Hoy", vistaInicio],
+  plan: ["Tu plan", vistaPlan],
+  videos: ["Camila", vistaVideos],
+  ejercicios: ["Ejercicios", vistaBiblioteca],
+  historial: ["Historial", vistaHistorial],
+  perfil: ["Cuestionario", vistaPerfil],
+};
 
 function render() {
   const tab = (location.hash || "#inicio").slice(1);
@@ -479,7 +559,11 @@ document.addEventListener("click", (ev) => {
   const a = b.dataset.accion;
   if (a === "entrenar") window.Entrenar.empezar(b.dataset.letra);
   else if (a === "continuar") window.Entrenar.continuar();
-  else if (a === "video") abrirVideo();
+  else if (a === "video") abrirVideo(b.dataset.vid);
+  else if (a === "filtro-video") {
+    filtroVideo = b.dataset.t;
+    render();
+  }
   else if (a === "descartar") {
     if (b.dataset.seguro) {
       localStorage.removeItem("entreno_en_curso");
@@ -505,6 +589,7 @@ window.addEventListener("hashchange", render);
 
 async function init() {
   if (!window.SheetsAuth.requireAuthOrRedirect()) return;
+  $("btnPerfil").addEventListener("click", () => (location.hash = "#perfil"));
   $("btnSalir").addEventListener("click", () => {
     window.SheetsAuth.logout();
     location.replace("login.html");

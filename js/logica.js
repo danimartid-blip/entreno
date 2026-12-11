@@ -198,9 +198,40 @@
     return { tipo: "mantener", texto: `Mantén ${sinPeso ? "el ejercicio" : fmtKg(pesoBase)} y busca sumar repeticiones.` };
   }
 
+  /** Clases de Camila para un día de video: una de cuerpo completo que quepa en
+   * el tiempo y, si sobran 10 minutos o más, una corta de complemento. Prefiere
+   * las que no ha hecho o hizo hace más tiempo. Las marcadas con "hernia" en la
+   * nota no se recomiendan solas (se ven igual en el catálogo). */
+  function recomendarVideos(videos, sesiones, minutos) {
+    const m = num(minutos) || 30;
+    const ultimaVez = (v) => {
+      const f = sesiones
+        .filter((s) => norm(s.tipo) === "video" && (s.video_url === v.url || norm(s.nombre) === norm(v.titulo)))
+        .map((s) => String(s.fecha))
+        .sort()
+        .pop();
+      return f || String(v.hecho || "") || "";
+    };
+    const aptos = videos.filter((v) => v.url && num(v.duracion_min) && !/hernia/i.test(v.nota || ""));
+    const orden = (a, b) => ultimaVez(a).localeCompare(ultimaVez(b)) || num(b.duracion_min) - num(a.duracion_min);
+    const principal = aptos.filter((v) => norm(v.tipo) === "cuerpo completo" && num(v.duracion_min) <= m).sort(orden)[0];
+    if (!principal) return [];
+    const out = [principal];
+    let resto = m - num(principal.duracion_min);
+    const extras = aptos.filter((v) => v !== principal && norm(v.tipo) !== "cuerpo completo").sort(orden);
+    for (const v of extras) {
+      if (resto < 10) break;
+      if (num(v.duracion_min) <= resto && !out.some((o) => norm(o.tipo) === norm(v.tipo))) {
+        out.push(v);
+        resto -= num(v.duracion_min);
+      }
+    }
+    return out;
+  }
+
   const fmtKg = (v) => `${String(v).replace(".", ",")} kg`;
 
-  const api = { DIAS, DIAS_LARGO, ORDEN_SEMANA, ymd, deYmd, lunesDe, sumarDias, num, norm, pesosPosibles, semanaTipo, letrasPlan, rutinaQueSigue, semanaActual, racha, seriesAjustadas, minutosEstimados, sugerencia, fmtKg };
+  const api = { DIAS, DIAS_LARGO, ORDEN_SEMANA, ymd, deYmd, lunesDe, sumarDias, num, norm, pesosPosibles, semanaTipo, letrasPlan, rutinaQueSigue, semanaActual, racha, seriesAjustadas, minutosEstimados, sugerencia, recomendarVideos, fmtKg };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Logica = api;
 })(typeof window !== "undefined" ? window : globalThis);

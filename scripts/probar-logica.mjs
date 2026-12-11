@@ -46,3 +46,15 @@ assert.equal(L.racha(ses, 2, new Date(2026, 11, 9)), 2); // semanas del 24-11 y 
 assert.equal(L.seriesAjustadas(3, 20), 2);
 assert.equal(L.seriesAjustadas(3, 45), 4);
 console.log("✓ lógica OK");
+const vids = [
+  { titulo: "30 full", url: "u1", duracion_min: 30, tipo: "cuerpo completo" },
+  { titulo: "20 full", url: "u2", duracion_min: 20, tipo: "cuerpo completo" },
+  { titulo: "10 arms", url: "u3", duracion_min: 10, tipo: "tren superior" },
+  { titulo: "10 core", url: "u4", duracion_min: 10, tipo: "core", nota: "Ojo hernia" },
+  { titulo: "10 dance", url: "u5", duracion_min: 10, tipo: "cardio" },
+];
+let r = L.recomendarVideos(vids, [], 30);
+assert.equal(r[0].titulo, "30 full"); assert.equal(r.length, 1);
+r = L.recomendarVideos(vids, [{ tipo: "video", video_url: "u1", fecha: "2026-12-10" }], 30);
+assert.equal(r[0].titulo, "20 full"); assert.equal(r.length, 2); assert.notEqual(r[1].titulo, "10 core");
+console.log("✓ recomendación OK");
