@@ -201,66 +201,6 @@ function ultimaVez(ejercicio) {
 
 // ---------- Vistas ----------
 
-function vistaInicio() {
-  const meta = num(D.perfil.dias_semana) || 2;
-  const semana = L.semanaActual(D.perfil, D.plan, D.sesiones);
-  const hechasSemana = new Set(semana.flatMap((d) => d.hechas.map((s) => s.fecha))).size;
-  const racha = L.racha(D.sesiones, meta);
-  const hoy = semana.find((d) => d.esHoy);
-  const proxima = semana.find((d) => !d.pasado && !d.esHoy && d.tipo && !d.hechas.length);
-  const letraSig = L.rutinaQueSigue(D.plan, D.sesiones);
-  const pend = localStorage.getItem("entreno_pendiente");
-  const enCurso = localStorage.getItem("entreno_en_curso");
-
-  let hoyHtml;
-  if (hoy.hechas.length) {
-    hoyHtml = `<div class="card hoy hoy-ok"><div class="hoy-kicker">Hoy</div><h3>¡Entrenamiento listo! ✓</h3><p>${esc(hoy.hechas.map((s) => s.nombre).join(" + "))}</p></div>`;
-  } else if (hoy.tipo === "rutina") {
-    const ejs = planDe(hoy.letra);
-    hoyHtml = `<div class="card hoy"><div class="hoy-kicker">Hoy te toca</div><h3>Rutina ${esc(hoy.letra)}</h3>
-      <p>${ejs.filter((e) => norm(e.ejercicio) !== "calentamiento").map((e) => esc(e.ejercicio)).join(" · ")}</p>
-      <p class="sub">Unos ${L.minutosEstimados(ejs, D.perfil.minutos_sesion)} minutos</p>
-      <button class="btn-primary btn-grande" data-accion="entrenar" data-letra="${esc(hoy.letra)}">Empezar</button></div>`;
-  } else if (hoy.tipo === "video") {
-    const rec = L.recomendarVideos(D.videos, D.sesiones, D.perfil.minutos_sesion);
-    hoyHtml = `<div class="card hoy hoy-video"><div class="hoy-kicker">Hoy te toca</div><h3>Clase de Camila Ramón</h3>
-      ${rec.length ? `<p>${rec.map((v) => `<strong>${esc(v.titulo)}</strong> (${esc(v.duracion_min)} min)`).join(" + ")}</p>
-      <div class="fila-btn"><a class="btn-sec" href="${esc(rec[0].url)}" target="_blank" rel="noopener">Abrir en Spotify</a>
-      <button class="btn-primary" data-accion="video" data-vid="${esc(rec[0].id)}">Marcar hecha</button></div>
-      <a class="link-mas" href="#videos">Ver otras clases</a>` : `<p>Elige una clase y anótala.</p><button class="btn-primary" data-accion="video">Anotar video</button>`}</div>`;
-  } else {
-    hoyHtml = `<div class="card hoy hoy-descanso"><div class="hoy-kicker">Hoy</div><h3>Descanso</h3>
-      <p>${proxima ? `Lo próximo: <strong>${esc(proxima.nombreDia)}</strong>, ${proxima.tipo === "rutina" ? `Rutina ${esc(proxima.letra)}` : "video de Camila"}.` : "Ya no te queda nada programado esta semana."}</p></div>`;
-  }
-
-  return `
-    ${pend ? `<div class="card aviso"><p>Hay una sesión que no se alcanzó a guardar.</p><button class="btn-primary" data-accion="reintentar">Guardarla ahora</button></div>` : ""}
-    ${enCurso ? `<div class="card aviso"><p>Tienes un entrenamiento a medias.</p><div class="fila-btn"><button class="btn-primary" data-accion="continuar">Continuar</button><button class="btn-sec" data-accion="descartar">Descartarlo</button></div></div>` : ""}
-    ${hoyHtml}
-    ${D.perfil.cuestionario_fecha ? "" : `<div class="card aviso"><p>Revisa tu cuestionario: lo llené con lo que sé de ti, confirma o corrige.</p><a class="btn-primary" href="#perfil">Ver cuestionario</a></div>`}
-    <div class="tiles">
-      <div class="tile ${hechasSemana >= meta ? "tile-ok" : ""}"><span class="tile-num">${hechasSemana}/${meta}</span><span class="tile-txt">esta semana</span></div>
-      <div class="tile"><span class="tile-num">${racha}</span><span class="tile-txt">${racha === 1 ? "semana" : "semanas"} seguidas cumpliendo</span></div>
-      <div class="tile"><span class="tile-num">${D.salud.peso ? String(D.salud.peso).replace(".", ",") : "–"}</span><span class="tile-txt">kg${D.salud.metaPeso ? ` · meta ${String(D.salud.metaPeso).replace(".", ",")}` : ""}</span></div>
-    </div>
-    <h2>Tu semana</h2>
-    <div class="card lista semana">${semana
-      .filter((d) => d.tipo || d.hechas.length)
-      .map((d) => {
-        const hecho = d.hechas.length > 0;
-        const que = hecho ? d.hechas.map((s) => esc(s.nombre)).join(" + ") : d.tipo === "rutina" ? `Rutina ${esc(d.letra)}` : "Video de Camila";
-        const estado = hecho ? `<span class="pill pill-ok">Hecho</span>` : d.pasado ? `<span class="pill pill-atencion">Pendiente</span>` : d.esHoy ? `<span class="pill pill-info">Hoy</span>` : "";
-        return `<div class="fila-dia${d.esHoy ? " es-hoy" : ""}"><div><strong>${esc(d.nombreDia)}</strong><small>${que}${d.movidoDe && !hecho ? ` (movido del ${esc(d.movidoDe.toLowerCase())})` : ""}</small></div>${estado}</div>`;
-      })
-      .join("")}</div>
-    <h2>¿Entrenas otro día?</h2>
-    <div class="fila-btn">
-      <button class="btn-sec" data-accion="entrenar" data-letra="${esc(letraSig || "A")}">Rutina ${esc(letraSig || "A")}</button>
-      <button class="btn-sec" data-accion="video">Anotar un video</button>
-    </div>
-`;
-}
-
 function vistaPlan() {
   const letras = L.letrasPlan(D.plan);
   const tipos = L.semanaTipo(D.perfil);
@@ -385,9 +325,8 @@ function vistaHistorial() {
 let ejGrafico = null;
 const etiquetaFecha = (k) => L.deYmd(k).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "");
 
-function vistaProgreso() {
+function graficosProgreso(meta) {
   const G = window.Graficos;
-  const meta = num(D.perfil.dias_semana) || 2;
   const manilla = num(D.perfil.manilla_kg) || 0;
   const modo = (ej) => D.plan.find((p) => norm(p.ejercicio) === norm(ej))?.mancuernas || "";
 
@@ -435,23 +374,209 @@ function vistaProgreso() {
   const porDia = new Map(medidas.map((m) => [m.fecha, m]));
   const pesoPts = [...porDia.values()].map((m) => ({ x: etiquetaFecha(m.fecha), v: m.peso, tip: `${etiquetaFecha(m.fecha)}: ${String(m.peso).replace(".", ",")} kg${m.musculo ? ` · músculo ${String(m.musculo).replace(".", ",")} %` : ""}` }));
 
-  const total = new Set(D.sesiones.map((s) => s.fecha)).size;
-  const racha = L.racha(D.sesiones, meta);
   const hayVolumen = volumen.some((v) => v.v > 0);
   return `
-    <div class="tiles">
-      <div class="tile"><span class="tile-num">${total}</span><span class="tile-txt">días entrenados</span></div>
-      <div class="tile ${racha ? "tile-ok" : ""}"><span class="tile-num">${racha}</span><span class="tile-txt">${racha === 1 ? "semana seguida" : "semanas seguidas"} cumpliendo ${meta}</span></div>
-      <div class="tile"><span class="tile-num">${D.salud.peso ? String(D.salud.peso).replace(".", ",") : "–"}</span><span class="tile-txt">kg de peso</span></div>
-    </div>
     <h2>Peso levantado por ejercicio</h2>
     <div class="card">${graficoEj}</div>
     <h2>Días entrenados por semana</h2>
-    <div class="card">${window.Graficos.barras(sesionesSem, { meta, metaTxt: "meta" })}</div>
-    <h2>Volumen semanal</h2>
-    <div class="card">${hayVolumen ? `<p class="g-tit">Kilos levantados (peso con manilla × repeticiones), solo rutinas anotadas</p>${window.Graficos.barras(volumen, { unidad: "kg" })}` : `<p class="vacio">Aparece cuando anotes series con peso en el modo entrenar. Las clases en video no suman acá porque no tienen series.</p>`}</div>
+    <div class="card">${G.barras(sesionesSem, { meta, metaTxt: "meta" })}</div>
+    ${hayVolumen ? `<h2>Volumen semanal</h2><div class="card"><p class="g-tit">Kilos levantados (peso con manilla × repeticiones), solo rutinas anotadas</p>${G.barras(volumen, { unidad: "kg" })}</div>` : ""}
     <h2>Peso corporal</h2>
-    <div class="card">${pesoPts.length ? `<p class="g-tit">Últimos 60 días, desde Mi Salud</p>${window.Graficos.linea(pesoPts, { meta: D.salud.metaPeso, unidad: "kg" })}` : `<p class="vacio">No encontré pesajes recientes en Mi Salud.</p>`}</div>
+    <div class="card">${pesoPts.length ? `<p class="g-tit">Últimos 60 días, desde Mi Salud</p>${G.linea(pesoPts, { meta: D.salud.metaPeso, unidad: "kg" })}` : `<p class="vacio">No encontré pesajes recientes en Mi Salud.</p>`}</div>`;
+}
+
+// ---------- Home ----------
+
+const LETRA_DIA = { lun: "L", mar: "M", mie: "M", jue: "J", vie: "V", sab: "S", dom: "D" };
+const HITOS = [5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+const coma = (v, d = 1) => (v == null ? "–" : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString("es-CL"));
+
+/** Anillo de progreso (0 a 1) que se llena al aparecer. */
+function anillo(frac, { size = 132, grosor = 12, centro = "", sub = "", clase = "" } = {}) {
+  const r = (size - grosor) / 2;
+  const c = 2 * Math.PI * r;
+  const f = Math.max(0, Math.min(1, frac || 0));
+  return `<div class="anillo ${clase}" style="width:${size}px;height:${size}px">
+    <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle class="an-pista" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${grosor}"/>
+      <circle class="an-valor" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${grosor}"
+        stroke-dasharray="${c}" stroke-dashoffset="${c}" data-offset="${c * (1 - f)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    </svg>
+    <div class="an-centro">${centro}${sub ? `<small>${sub}</small>` : ""}</div>
+  </div>`;
+}
+
+/** Barra horizontal que se llena al aparecer. */
+const barra = (frac, clase = "") => `<div class="barra ${clase}"><span data-ancho="${Math.round(Math.max(0, Math.min(1, frac || 0)) * 100)}"></span></div>`;
+
+/** Número que cuenta hacia arriba al aparecer. */
+const cuenta = (v, dec = 0) => `<span class="cuenta-up" data-v="${v ?? ""}" data-dec="${dec}">${v == null ? "–" : coma(0, dec)}</span>`;
+
+function animarHome() {
+  const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      document.querySelectorAll(".an-valor[data-offset]").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset));
+      document.querySelectorAll(".barra span[data-ancho]").forEach((b) => (b.style.width = `${b.dataset.ancho}%`));
+    })
+  );
+  document.querySelectorAll(".cuenta-up").forEach((el) => {
+    const fin = parseFloat(el.dataset.v);
+    const dec = +el.dataset.dec || 0;
+    if (isNaN(fin)) return;
+    if (quieto) return void (el.textContent = coma(fin, dec));
+    const t0 = performance.now();
+    const dur = 900;
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = coma(fin * e, dec);
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+}
+
+function tarjetaHoy(semana, proxima) {
+  const hoy = semana.find((d) => d.esHoy);
+  if (hoy.hechas.length) {
+    return `<div class="hoy2 hoy2-ok"><div class="hoy2-kicker">Hoy</div><h3>Entrenamiento listo</h3>
+      <p>${esc(hoy.hechas.map((s) => s.nombre).join(" + "))}. Bien hecho: esto suma a tu semana.</p></div>`;
+  }
+  if (hoy.tipo === "rutina") {
+    const ejs = planDe(hoy.letra).filter((e) => norm(e.ejercicio) !== "calentamiento");
+    const min = L.minutosEstimados(planDe(hoy.letra), D.perfil.minutos_sesion);
+    return `<div class="hoy2"><div class="hoy2-kicker">Hoy te toca entrenar${hoy.movidoDe ? ` · movido del ${esc(hoy.movidoDe.toLowerCase())}` : ""}</div>
+      <h3>Rutina ${esc(hoy.letra)}</h3>
+      <div class="chips"><span>⏱ ${min} min</span><span>${ejs.length} ejercicios</span><span>Con mancuernas</span></div>
+      <p class="hoy2-lista">${ejs.map((e) => esc(e.ejercicio)).join(" · ")}</p>
+      <button class="btn-hoy" data-accion="entrenar" data-letra="${esc(hoy.letra)}">Empezar rutina</button></div>`;
+  }
+  if (hoy.tipo === "video") {
+    const rec = L.recomendarVideos(D.videos, D.sesiones, D.perfil.minutos_sesion);
+    const tot = rec.reduce((a, v) => a + (num(v.duracion_min) || 0), 0);
+    return `<div class="hoy2 hoy2-video"><div class="hoy2-kicker">Hoy te toca entrenar${hoy.movidoDe ? ` · movido del ${esc(hoy.movidoDe.toLowerCase())}` : ""}</div>
+      <h3>Clase de Camila Ramón</h3>
+      ${rec.length
+        ? `<div class="chips"><span>⏱ ${tot} min</span><span>En Spotify</span></div>
+        <p class="hoy2-lista">${rec.map((v) => esc(v.titulo)).join(" + ")}</p>
+        <div class="hoy2-btns"><a class="btn-hoy" href="${esc(rec[0].url)}" target="_blank" rel="noopener">▶ Abrir la clase</a>
+        <button class="btn-hoy-sec" data-accion="video" data-vid="${esc(rec[0].id)}">Marcar hecha</button></div>
+        <a class="hoy2-link" href="#videos">Ver otras clases</a>`
+        : `<p class="hoy2-lista">Elige una clase y anótala.</p><button class="btn-hoy" data-accion="video">Anotar video</button>`}</div>`;
+  }
+  return `<div class="hoy2 hoy2-descanso"><div class="hoy2-kicker">Hoy</div><h3>Día de descanso</h3>
+    <p>${proxima ? `Lo próximo: <strong>${esc(proxima.nombreDia.toLowerCase())}</strong>, ${proxima.tipo === "rutina" ? `rutina ${esc(proxima.letra)}` : "clase de Camila"}.` : "Ya no te queda nada programado esta semana."}</p>
+    <div class="hoy2-btns"><button class="btn-hoy-sec" data-accion="entrenar" data-letra="${esc(L.rutinaQueSigue(D.plan, D.sesiones) || "A")}">Entrenar igual</button>
+    <button class="btn-hoy-sec" data-accion="video">Anotar un video</button></div></div>`;
+}
+
+function vistaHome() {
+  const meta = num(D.perfil.dias_semana) || 2;
+  const semana = L.semanaActual(D.perfil, D.plan, D.sesiones);
+  const hechasSemana = new Set(semana.flatMap((d) => d.hechas.map((s) => s.fecha))).size;
+  const racha = L.racha(D.sesiones, meta);
+  const proxima = semana.find((d) => !d.pasado && !d.esHoy && d.tipo && !d.hechas.length);
+  const pend = localStorage.getItem("entreno_pendiente");
+  const enCurso = localStorage.getItem("entreno_en_curso");
+
+  // Semana: anillo + franja de días
+  const falta = Math.max(0, meta - hechasSemana);
+  const quedan = semana.filter((d) => !d.pasado && d.tipo && !d.hechas.length).length;
+  const frase = falta === 0 ? "¡Semana cumplida! Todo lo que venga es extra."
+    : quedan >= falta ? `Te ${falta === 1 ? "falta 1 día" : `faltan ${falta} días`} para cumplir.${proxima ? ` Lo próximo: ${esc(proxima.nombreDia.toLowerCase())}.` : ""}`
+    : `Te ${falta === 1 ? "falta 1 día" : `faltan ${falta} días`}: suma uno extra para cumplir.`;
+  const franja = semana.map((d) => {
+    const est = d.hechas.length ? "hecho" : d.tipo && d.pasado ? "perdido" : d.tipo ? "toca" : "libre";
+    return `<div class="dia2 dia2-${est}${d.esHoy ? " dia2-hoy" : ""}" title="${esc(d.nombreDia)}"><span class="dia2-punto">${est === "hecho" ? "✓" : ""}</span><small>${LETRA_DIA[d.dia]}</small></div>`;
+  }).join("");
+
+  // Mes
+  const hoyD = new Date();
+  const iniMes = ymd(new Date(hoyD.getFullYear(), hoyD.getMonth(), 1));
+  const diasMes = new Date(hoyD.getFullYear(), hoyD.getMonth() + 1, 0).getDate();
+  const metaMes = Math.round((meta * diasMes) / 7);
+  const hechosMes = new Set(D.sesiones.filter((s) => s.fecha >= iniMes).map((s) => s.fecha)).size;
+  const nombreMes = hoyD.toLocaleDateString("es-CL", { month: "long" });
+
+  // Totales e hitos
+  const total = new Set(D.sesiones.map((s) => s.fecha)).size;
+  const hito = HITOS.find((h) => h > total) || total + 100;
+  const hitoAnt = [...HITOS].reverse().find((h) => h <= total) || 0;
+
+  // Peso corporal hacia la meta
+  const med = D.salud.medidas || [];
+  const inicio = med.find((m) => m.fecha >= "2026-11-19") || med[0];
+  const pesoAct = D.salud.peso;
+  const metaPeso = D.salud.metaPeso;
+  let fracPeso = 0;
+  let pesoTxt2 = "";
+  if (pesoAct && metaPeso && inicio && inicio.peso > metaPeso) {
+    fracPeso = (inicio.peso - pesoAct) / (inicio.peso - metaPeso);
+    const bajado = inicio.peso - pesoAct;
+    pesoTxt2 = bajado > 0 ? `Llevas −${coma(bajado)} kg desde el ${etiquetaFecha(inicio.fecha)}. Te quedan ${coma(Math.max(0, pesoAct - metaPeso))} kg.` : `Meta ${coma(metaPeso)} kg. Te quedan ${coma(pesoAct - metaPeso)} kg.`;
+  }
+  const musculo = [...med].reverse().find((m) => m.musculo);
+
+  // Volumen semana vs anterior
+  const manilla = num(D.perfil.manilla_kg) || 0;
+  const modo = (ej) => D.plan.find((p) => norm(p.ejercicio) === norm(ej))?.mancuernas || "";
+  const lunes = L.lunesDe(hoyD);
+  const volDe = (l) => Math.round(D.series
+    .filter((s) => s.fecha >= ymd(l) && s.fecha < ymd(L.sumarDias(l, 7)) && num(s.reps))
+    .reduce((a, s) => a + ((num(s.peso_kg) || 0) + manilla) * num(s.reps) * (modo(s.ejercicio) === "par" ? 2 : 1), 0));
+  const volAct = volDe(lunes);
+  const volAnt = volDe(L.sumarDias(lunes, -7));
+  const subidas = D.ajustes.filter((a) => norm(a.aceptado) !== "no").length;
+
+  return `
+    ${pend ? `<div class="card aviso"><p>Hay una sesión que no se alcanzó a guardar.</p><button class="btn-primary" data-accion="reintentar">Guardarla ahora</button></div>` : ""}
+    ${enCurso ? `<div class="card aviso"><p>Tienes un entrenamiento a medias.</p><div class="fila-btn"><button class="btn-primary" data-accion="continuar">Continuar</button><button class="btn-sec" data-accion="descartar">Descartarlo</button></div></div>` : ""}
+    ${tarjetaHoy(semana, proxima)}
+
+    <div class="card semana2">
+      <div class="semana2-top">
+        ${anillo(hechasSemana / meta, { centro: `<strong>${hechasSemana}<span>/${meta}</span></strong>`, sub: "esta semana", clase: hechasSemana >= meta ? "anillo-ok" : "" })}
+        <div class="semana2-txt"><div class="kicker">Tu semana</div><p>${frase}</p>
+          <div class="racha"><span class="racha-n">${cuenta(racha)}</span><span>${racha === 1 ? "semana seguida" : "semanas seguidas"}<br>cumpliendo</span></div></div>
+      </div>
+      <div class="franja">${franja}</div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kicker">${esc(nombreMes[0].toUpperCase() + nombreMes.slice(1))}</div>
+        <div class="kpi-num">${cuenta(hechosMes)}<small> de ${metaMes} días</small></div>
+        ${barra(hechosMes / metaMes, hechosMes >= metaMes ? "barra-ok" : "")}
+      </div>
+      <div class="kpi">
+        <div class="kicker">Días entrenados</div>
+        <div class="kpi-num">${cuenta(total)}<small> en total</small></div>
+        ${barra((total - hitoAnt) / (hito - hitoAnt))}
+        <div class="kpi-pie">Próximo hito: ${hito}</div>
+      </div>
+      <div class="kpi kpi-ancho">
+        <div class="kpi-fila">
+          ${anillo(fracPeso, { size: 84, grosor: 9, centro: `<strong class="an-chico">${pesoAct ? cuenta(pesoAct, 1) : "–"}</strong>`, sub: "kg" })}
+          <div><div class="kicker">Peso${metaPeso ? ` · meta ${coma(metaPeso)} kg` : ""}</div>
+          <p class="kpi-txt">${pesoTxt2 || "Anota tu peso en Mi Salud para ver tu avance."}</p>
+          ${musculo ? `<p class="kpi-pie">Músculo ${coma(musculo.musculo)} % (${etiquetaFecha(musculo.fecha)})</p>` : ""}</div>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kicker">Kilos esta semana</div>
+        <div class="kpi-num">${cuenta(volAct)}<small> kg</small></div>
+        ${barra(volAnt ? volAct / volAnt : volAct ? 1 : 0)}
+        <div class="kpi-pie">${volAnt ? `Semana pasada: ${volAnt.toLocaleString("es-CL")} kg` : volAct ? "Primera semana con registro" : "Suma con las rutinas anotadas"}</div>
+      </div>
+      <div class="kpi">
+        <div class="kicker">Subidas de peso</div>
+        <div class="kpi-num">${cuenta(subidas)}</div>
+        <div class="kpi-pie">${subidas ? "Cada una es fuerza ganada." : "Cuando completes todas las reps, la app te propone subir."}</div>
+      </div>
+    </div>
+
+    ${graficosProgreso(meta)}
     <a class="btn-sec btn-ancho" href="#historial">Ver todas las sesiones</a>`;
 }
 
@@ -599,21 +724,24 @@ function cerrarModal() {
 // ---------- Router ----------
 
 const VISTAS = {
-  inicio: ["Hoy", vistaInicio],
+  inicio: ["Home", vistaHome],
   plan: ["Tu plan", vistaPlan],
   videos: ["Camila", vistaVideos],
   ejercicios: ["Ejercicios", vistaBiblioteca],
-  progreso: ["Progreso", vistaProgreso],
   historial: ["Historial", vistaHistorial],
   perfil: ["Cuestionario", vistaPerfil],
 };
 
 function render() {
   const tab = (location.hash || "#inicio").slice(1);
+  if (tab === "progreso") return void location.replace("#inicio");
   const [titulo, fn] = VISTAS[tab] || VISTAS.inicio;
-  $("titulo").textContent = titulo;
+  const fecha = new Date().toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+  $("titulo").textContent = fn === vistaHome ? fecha[0].toUpperCase() + fecha.slice(1) : titulo;
+  document.body.classList.toggle("en-home", fn === vistaHome);
   $("vista").innerHTML = fn();
-  const activa = tab === "historial" ? "progreso" : VISTAS[tab] ? tab : "inicio";
+  animarHome();
+  const activa = VISTAS[tab] && tab !== "historial" && tab !== "perfil" ? tab : "inicio";
   document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("activo", a.dataset.tab === activa));
   window.scrollTo(0, 0);
 }
