@@ -98,14 +98,27 @@
       const i = letras.indexOf(letra);
       letra = letras[(i + 1) % letras.length];
     };
+    // Cambios de un día puntual: Perfil.cambios_dia = "2026-12-10>2026-12-11; ..."
+    const cambios = String(perfil.cambios_dia || "")
+      .split(";")
+      .map((c) => c.split(">").map((x) => x.trim().slice(0, 10)))
+      .filter((c) => c.length === 2 && /^\d{4}-\d{2}-\d{2}$/.test(c[0]) && /^\d{4}-\d{2}-\d{2}$/.test(c[1]));
+    const progDe = (k) => tipos.find((t) => t.dia === DIAS[deYmd(k).getDay()]);
     const out = [];
     for (let i = 0; i < 7; i++) {
       const d = sumarDias(lunes, i);
       const k = ymd(d);
       const dia = DIAS[d.getDay()];
       const hechas = sesiones.filter((s) => String(s.fecha).slice(0, 10) === k);
-      const prog = tipos.find((t) => t.dia === dia);
-      const item = { fecha: k, dia, nombreDia: DIAS_LARGO[dia], esHoy: k === hoyK, pasado: k < hoyK, hechas, tipo: prog?.tipo || null, letra: null };
+      let prog = tipos.find((t) => t.dia === dia);
+      let movidoDe = null;
+      if (cambios.some((c) => c[0] === k)) prog = null;
+      const llega = cambios.find((c) => c[1] === k);
+      if (llega && progDe(llega[0])) {
+        prog = progDe(llega[0]);
+        movidoDe = DIAS_LARGO[DIAS[deYmd(llega[0]).getDay()]];
+      }
+      const item = { fecha: k, dia, nombreDia: DIAS_LARGO[dia], esHoy: k === hoyK, pasado: k < hoyK, hechas, tipo: prog?.tipo || null, letra: null, movidoDe };
       const hizoPlan = hechas.find((s) => norm(s.tipo) === "plan");
       if (hizoPlan) {
         const m = /rutina\s+([a-z])/i.exec(hizoPlan.nombre || "");

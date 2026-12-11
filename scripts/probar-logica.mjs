@@ -58,3 +58,18 @@ assert.equal(r[0].titulo, "30 full"); assert.equal(r.length, 1);
 r = L.recomendarVideos(vids, [{ tipo: "video", video_url: "u1", fecha: "2026-12-10" }], 30);
 assert.equal(r[0].titulo, "20 piernas"); assert.equal(r[1].titulo, "10 arms"); assert.equal(r.length, 2);
 console.log("✓ recomendación OK");
+
+// Mover un día puntual (jueves 10 -> viernes 11 de dic 2026)
+{
+  const perfil = { dias_preferidos: "lun,jue", mezcla: "rutina+video", cambios_dia: "2026-12-10>2026-12-11" };
+  const plan = [{ dia: "A", ejercicio: "x", activo: "si" }, { dia: "B", ejercicio: "y", activo: "si" }];
+  const sem = L.semanaActual(perfil, plan, [], new Date(2026, 11, 11, 9));
+  const jue = sem.find((d) => d.fecha === "2026-12-10");
+  const vie = sem.find((d) => d.fecha === "2026-12-11");
+  assert.equal(jue.tipo, null);
+  assert.equal(vie.tipo, "video");
+  assert.equal(vie.movidoDe, "Jueves");
+  const sig = L.semanaActual(perfil, plan, [], new Date(2026, 11, 17, 9));
+  assert.equal(sig.find((d) => d.fecha === "2026-12-17").tipo, "video");
+  console.log("✓ mover día OK");
+}

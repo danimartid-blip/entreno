@@ -250,7 +250,7 @@ function vistaInicio() {
         const hecho = d.hechas.length > 0;
         const que = hecho ? d.hechas.map((s) => esc(s.nombre)).join(" + ") : d.tipo === "rutina" ? `Rutina ${esc(d.letra)}` : "Video de Camila";
         const estado = hecho ? `<span class="pill pill-ok">Hecho</span>` : d.pasado ? `<span class="pill pill-atencion">Pendiente</span>` : d.esHoy ? `<span class="pill pill-info">Hoy</span>` : "";
-        return `<div class="fila-dia${d.esHoy ? " es-hoy" : ""}"><div><strong>${esc(d.nombreDia)}</strong><small>${que}</small></div>${estado}</div>`;
+        return `<div class="fila-dia${d.esHoy ? " es-hoy" : ""}"><div><strong>${esc(d.nombreDia)}</strong><small>${que}${d.movidoDe && !hecho ? ` (movido del ${esc(d.movidoDe.toLowerCase())})` : ""}</small></div>${estado}</div>`;
       })
       .join("")}</div>
     <h2>¿Entrenas otro día?</h2>
